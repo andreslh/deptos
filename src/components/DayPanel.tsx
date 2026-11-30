@@ -171,7 +171,7 @@ function DepartmentSection({
               )}
               {reserva.channel === 'booking' && desglose.platformUSDTotal !== null && (
                 <p className="breakdown-note">
-                  Precio a poner en Booking:{' '}
+                  Precio que debe figurar en Booking:{' '}
                   <strong>{usdMoney(desglose.platformUSDTotal)}</strong>. El huesped paga{' '}
                   {money(desglose.clientTotal)}, se descuenta {money(desglose.commission)} de
                   comisión y nos quedan {money(desglose.actualNetARS ?? desglose.netARS)}.
@@ -228,13 +228,15 @@ function DepartmentSection({
               </details>
             </section>
 
-            <div className="money-row">
-              <div><span>Total</span><strong>{money(total)}</strong></div>
-              <div><span>Pagado</span><strong>{money(paidTotal(reserva))}</strong></div>
-              <div className={resta > 0 ? 'pending' : 'paid'}>
-                <span>Resta</span><strong>{money(resta)}</strong>
+            {reserva.channel === 'whatsapp' && (
+              <div className="money-row">
+                <div><span>Total</span><strong>{money(total)}</strong></div>
+                <div><span>Pagado</span><strong>{money(paidTotal(reserva))}</strong></div>
+                <div className={resta > 0 ? 'pending' : 'paid'}>
+                  <span>Resta</span><strong>{money(resta)}</strong>
+                </div>
               </div>
-            </div>
+            )}
             {reserva.payments.length > 0 && (
               <ul className="payment-list">
                 {reserva.payments.map((payment) => (

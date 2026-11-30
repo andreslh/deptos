@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Calendar, type ScrollRequest } from './components/Calendar'
 import { CommissionsPanel } from './components/CommissionsPanel'
 import { DayPanel } from './components/DayPanel'
@@ -61,7 +61,6 @@ export default function App() {
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null)
   const scrollNonce = useRef(0)
   const [modal, setModal] = useState<ModalState>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   // Realtime + escrituras: evita recargar mientras hay un guardado en vuelo.
   const busy = useRef(0)
@@ -291,36 +290,6 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
-  async function importJSON(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    try {
-      const parsed = JSON.parse(await file.text()) as AppData
-      if (!Array.isArray(parsed.reservations) || !Array.isArray(parsed.priceRules)) {
-        throw new Error('Formato no reconocido')
-      }
-      if (!window.confirm('Esto reemplaza todos los datos actuales. ¿Seguir?')) return
-      const next: AppData = {
-        reservations: parsed.reservations,
-        priceRules: parsed.priceRules,
-        priceOverrides: Array.isArray(parsed.priceOverrides) ? parsed.priceOverrides : [],
-        exchangeRates: Array.isArray(parsed.exchangeRates) ? parsed.exchangeRates : [],
-        commissions: {
-          airbnb: parsed.commissions?.airbnb ?? 0.15,
-          booking: parsed.commissions?.booking ?? 0.15,
-        },
-      }
-      if (repo.isRemote) {
-        await repo.replaceAll(next)
-      }
-      setData(next)
-      setSelectedDate(null)
-    } catch (error) {
-      window.alert(`No se pudo importar: ${errorMessage(error)}`)
-    }
-  }
-
   async function loadInitialData() {
     if (!window.confirm('¿Cargar los datos originales de la planilla en la base?')) return
     try {
@@ -347,7 +316,7 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">D</span>
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
           <div>
             <strong>Deptos</strong>
             <small>Reservas y tarifas</small>
@@ -400,8 +369,6 @@ export default function App() {
             USD 1 = {latestRate === null ? '—' : money(latestRate)}
           </button>
           <button className="btn ghost" onClick={exportJSON}>Exportar</button>
-          <button className="btn ghost" onClick={() => fileInput.current?.click()}>Importar</button>
-          <input ref={fileInput} type="file" accept="application/json" hidden onChange={importJSON} />
         </div>
       </header>
 

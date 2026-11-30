@@ -1,4 +1,5 @@
 import { openDB } from 'idb'
+import localSeed from 'virtual:seed'
 import type { AppData } from '../types'
 
 const DB_NAME = 'alquileres-deptos'
@@ -10,14 +11,10 @@ const VERSION = 1
 /**
  * Los datos reales de la planilla (nombres, teléfonos) no se versionan.
  * `src/data/seed.json` está en .gitignore y se genera con
- * `scripts/import_xlsx.py`. Si el archivo no existe (por ejemplo en un
- * deploy, donde no se sube), el seed queda vacío y los datos se cargan
- * desde Supabase.
+ * `scripts/import_xlsx.py`. El plugin de Vite solo lo empaqueta en desarrollo
+ * (`npm run dev` o `SEED=1`); en el build público no entra, así que el seed
+ * queda vacío y los datos se cargan desde Supabase.
  */
-const seedFiles = import.meta.glob<{ default: Partial<AppData> }>('../data/seed.json', {
-  eager: true,
-})
-
 async function getDB() {
   return openDB(DB_NAME, VERSION, {
     upgrade(db) {
@@ -27,8 +24,7 @@ async function getDB() {
 }
 
 export function seedData(): AppData {
-  const raw = Object.values(seedFiles)[0]?.default
-  return normalize(raw ?? {})
+  return normalize((localSeed ?? {}) as Partial<AppData>)
 }
 
 function normalize(saved: Partial<AppData>): AppData {

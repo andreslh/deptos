@@ -27,7 +27,7 @@ export function LoginScreen() {
     <div className="login-screen">
       <form className="login-card" onSubmit={handleSubmit}>
         <div className="login-brand">
-          <span className="brand-mark">D</span>
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
           <div>
             <strong>Deptos</strong>
             <small>Reservas y tarifas</small>
@@ -35,7 +35,6 @@ export function LoginScreen() {
         </div>
 
         <h1>Iniciar sesión</h1>
-        <p className="hint">Acceso privado. Los cambios se guardan en la nube y se ven desde cualquier equipo.</p>
 
         <label className="field">
           <span>Email</span>

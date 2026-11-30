@@ -16,14 +16,14 @@ Para generar la versión de producción: `npm run build` (queda en `dist/`).
 ## Cómo se usa
 
 - **Selector Sur / Norte / Ambos**: con **Ambos**, cada celda del calendario se parte en dos mitades (arriba Sur, abajo Norte) y el panel de la fecha muestra el detalle de los dos departamentos. Al cargar una reserva desde ese panel se usa el depto correspondiente; desde el botón general podés elegirlo en el formulario.
-- **Calendario continuo**: no hay botones de mes anterior/siguiente; scrolleá dentro del calendario y se van cargando los meses siguientes (y los anteriores). Cada mes tiene su propio título, que queda fijo mientras lo recorres. El botón **Hoy** de la barra superior te lleva al mes actual y selecciona el día. Cada celda es una **noche**. El rango se pinta con el color del canal: verde WhatsApp, rojo Airbnb, azul Booking. El día de check-out aparece marcado como "salida" pero no se cobra.
+- **Calendario continuo**: no hay botones de mes anterior/siguiente; scrolleá dentro del calendario y se van cargando los meses siguientes (y los anteriores). Cada mes tiene su propio título, que queda fijo mientras lo recorres. El botón **Hoy** de la barra superior te lleva al mes actual y selecciona el día. Cada celda es una **noche**. El rango se pinta con el color del canal: verde WhatsApp, rojo Airbnb, azul Booking. Las reservas de varias noches se dibujan como una **barra continua** con el nombre completo y el total; las de una sola noche muestran la inicial del canal y el precio en pesos. El día de check-out aparece marcado como "salida" pero no se cobra. En el celular las 7 columnas no entran legibles, así que el calendario scrollea horizontalmente.
 - Debajo de cada noche se muestra el precio que habría que poner en Airbnb/Booking para que nos quede el neto en pesos.
-- **Clic en una fecha**: abre el detalle de esa noche con tarifa, reserva(s), huesped, contacto, desglose de plataforma, pagado y resto. Desde ahí se puede editar/borrar la reserva o cambiar la tarifa de esa fecha puntual (crea una excepción).
+- **Clic en una fecha**: abre el detalle de esa noche con tarifa, reserva(s), huesped, contacto, desglose de plataforma y (en WhatsApp) pagado y resto. Desde ahí se puede editar/borrar la reserva o cambiar la tarifa de esa fecha puntual (crea una excepción).
 - **+ Nueva reserva**: elegir huesped, canal, check-in y check-out. La app calcula las noches y muestra en vivo el precio de plataforma, la comisión y nuestro neto. Los pagos se cargan como ítems separados (seña + final).
 - **Tarifas**: reglas de temporada por rango de fechas (nuestro neto en pesos por noche). Las excepciones por fecha ganan sobre la regla.
 - **Comisiones**: abre un panel para configurar el porcentaje que descuenta Airbnb y Booking del precio del huesped (por defecto 15% cada uno). Si son distintos, el calendario muestra `AB` y `BK` con un precio para cada uno (si son iguales, muestra un solo precio). WhatsApp siempre va sin comisión.
 - **USD 1 = $…**: abre el panel de cotizaciones. Cargás cuántos pesos vale 1 dólar desde una fecha en adelante. Sin cotización no se puede calcular el precio en dólares.
-- **Exportar / Importar**: backup y restauración en JSON. **Restablecer datos iniciales** vuelve al contenido de la planilla original.
+- **Exportar**: descarga un JSON con todos los datos (backup). **Restablecer datos iniciales** vuelve al contenido de la planilla original.
 
 ## Comisión y cotizaciones
 
@@ -75,7 +75,7 @@ En modo nube igual se mantiene una **copia local de lectura** para que la app ab
    ```
 
 6. `npm run dev` y entrar con el email y la contraseña creados.
-7. Cargar los datos iniciales: generar el SQL con `python3 scripts/make_seed_sql.py`, abrir `supabase/seed.sql` y pegarlo en **SQL Editor → New query → Run**. No borra nada y saltea las filas que ya existen. También podés usar **Importar** con un JSON exportado.
+7. Cargar los datos iniciales: generar el SQL con `python3 scripts/make_seed_sql.py`, abrir `supabase/seed.sql` y pegarlo en **SQL Editor → New query → Run**. No borra nada y saltea las filas que ya existen.
 
 > La publishable/anon key puede ir en el frontend. **Nunca** pongas la `service_role`/secret key en variables `VITE_*`: esa key se saltea RLS.
 
@@ -117,7 +117,7 @@ python3 scripts/make_seed_sql.py
 
 Eso escribe `supabase/seed.sql`, listo para pegar en **SQL Editor**. Es idempotente: no borra nada y saltea los ids que ya existen.
 
-> En un deploy la app no incluye el seed (el archivo no está en el repo), así que el modo local arranca vacío. Los datos se cargan en Supabase con el SQL de arriba.
+> El seed real solo se empaqueta en `npm run dev` (o con `SEED=1`): en el build de producción queda afuera. Antes de publicar, `npm run check:seed` verifica que `dist/` no contenga nombres ni teléfonos.
 
 > La hoja Sur tiene, al final del bloque de febrero, tres filas con días 1, 2 y 3 repetidos (parecen un intento de extender a marzo). Se ignoran en la importación. Si eran marzo, se pueden cargar como excepción de tarifa o avisar para ajustar el script.
 

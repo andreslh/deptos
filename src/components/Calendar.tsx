@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AppData, Department } from '../types'
+import type { AppData, Channel, Department, Reservation } from '../types'
 import { CHANNELS } from '../types'
-import { money, monthGrid, monthLabel, todayISO, usdMoney, WEEKDAYS } from '../lib/dates'
+import { money, monthGrid, monthLabel, todayISO, usdMoney, WEEKDAYS, type CalendarCell } from '../lib/dates'
 import {
   checkoutsOn,
   commissionsDiffer,
   isLastNight,
   platformPriceUSD,
   priceFor,
+  reservationTotal,
   reservationsOn,
 } from '../lib/pricing'
 
@@ -44,6 +45,73 @@ function deptLabel(department: Department): string {
   return department === 'sur' ? 'Sur' : 'Norte'
 }
 
+const CHANNEL_INITIAL: Record<Channel, string> = {
+  whatsapp: 'W',
+  airbnb: 'A',
+  booking: 'B',
+}
+
+/** Una reserva activa es "larga" cuando ocupa más de una noche. */
+function isMultiNight(reservation: Reservation): boolean {
+  return !isLastNight(reservation, reservation.checkIn)
+}
+
+interface BarSegment {
+  reservation: Reservation
+  startCol: number
+  endCol: number
+  startsHere: boolean
+  endsHere: boolean
+  total: number
+}
+
+/** Agrupa las noches de una semana por reserva (para dibujar la barra continua). */
+function weekSegments(data: AppData, department: Department, week: CalendarCell[]): BarSegment[] {
+  const active = week.map((cell) => reservationsOn(data, department, cell.iso)[0] ?? null)
+  const segments: BarSegment[] = []
+  let col = 0
+  while (col < week.length) {
+    const reservation = active[col]
+    // Las reservas de una noche se muestran con la inicial y el precio, sin barra.
+    if (!reservation || !isMultiNight(reservation)) {
+      col += 1
+      continue
+    }
+    let end = col
+    while (end + 1 < week.length && active[end + 1]?.id === reservation.id) end += 1
+    segments.push({
+      reservation,
+      startCol: col,
+      endCol: end,
+      startsHere: reservation.checkIn === week[col].iso,
+      endsHere: isLastNight(reservation, week[end].iso),
+      total: reservationTotal(data, reservation),
+    })
+    col = end + 1
+  }
+  return segments
+}
+
+/** Barra continua de una reserva; cruza las celdas y no intercepta clics. */
+function ReservationBar({ segment, both }: { segment: BarSegment; both: boolean }) {
+  const { reservation, startCol, endCol, startsHere, endsHere, total } = segment
+  const classes = [
+    'res-bar',
+    reservation.channel,
+    both ? `lane-${reservation.department}` : '',
+    startsHere ? 'starts' : '',
+    endsHere ? 'ends' : '',
+  ].filter(Boolean).join(' ')
+  const left = (startCol / 7) * 100
+  const width = ((endCol - startCol + 1) / 7) * 100
+  return (
+    <span className={classes} style={{ left: `${left}%`, width: `${width}%` }} aria-hidden="true">
+      <span className="res-bar-name">{reservation.guestName}</span>
+      <span className="res-bar-total">{total > 0 ? money(total) : 'sin tarifa'}</span>
+    </span>
+  )
+}
+
 /** Media celda cuando mostramos Sur y Norte a la vez. */
 function DayHalf({
   data,
@@ -58,6 +126,7 @@ function DayHalf({
   const reserva = reservas[0]
   const price = priceFor(data, department, iso)
   const salidas = checkoutsOn(data, department, iso)
+  const multi = reserva ? isMultiNight(reserva) : false
   const withUSD = price !== null && reserva?.channel !== 'whatsapp'
   const different = commissionsDiffer(data)
   const usdAirbnb = withUSD ? platformPriceUSD(data, department, iso, 'airbnb') : null
@@ -66,32 +135,43 @@ function DayHalf({
     'dept-half',
     reserva ? `reserved ${reserva.channel}` : '',
     salidas.length && !reserva ? 'checkout-only' : '',
+    salidas.length ? 'has-checkout' : '',
+    reservas.length > 1 ? 'has-multi' : '',
   ].filter(Boolean).join(' ')
 
   return (
     <span className={classes}>
-      <span className={`half-label ${department}`}>{deptLabel(department)}</span>
+      <span className="half-head">
+        <span className={`half-label ${department}`}>{deptLabel(department)}</span>
+      </span>
       {reserva ? (
-        <>
-          <span className="day-guest">{reserva.guestName}</span>
-          <span className="day-price-small">{price === null ? '—' : money(price)}</span>
-        </>
+        multi ? (
+          <span className="bar-slot" aria-hidden="true" />
+        ) : (
+          <span className="single-night">
+            <span className={`channel-badge ${reserva.channel}`}>
+              {CHANNEL_INITIAL[reserva.channel]}
+            </span>
+            <span className={price === null ? 'day-price empty' : 'day-price'}>
+              {price === null ? '—' : money(price)}
+            </span>
+          </span>
+        )
       ) : (
         <span className={price === null ? 'day-price empty' : 'day-price'}>
           {price === null ? '—' : money(price)}
         </span>
       )}
-      {withUSD && (different ? (
-        <span className={usdAirbnb === null ? 'half-usd missing' : 'half-usd'}>
-          {usdAirbnb === null
-            ? 'sin cotiz.'
-            : `AB ${usdMoney(usdAirbnb)} · BK ${usdBooking === null ? '—' : usdMoney(usdBooking)}`}
-        </span>
-      ) : (
+      {withUSD && different && usdAirbnb !== null && usdBooking !== null ? (
+        <>
+          <span className="half-usd">AB {usdMoney(usdAirbnb)}</span>
+          <span className="half-usd">BK {usdMoney(usdBooking)}</span>
+        </>
+      ) : withUSD ? (
         <span className={usdAirbnb === null ? 'half-usd missing' : 'half-usd'}>
           {usdAirbnb === null ? 'sin cotiz.' : usdMoney(usdAirbnb)}
         </span>
-      ))}
+      ) : null}
       {salidas.length > 0 && <span className="half-checkout">salida</span>}
       {reservas.length > 1 && <span className="half-count">+{reservas.length - 1}</span>}
     </span>
@@ -117,91 +197,118 @@ function MonthGrid({
   const both = departments.length > 1
   const different = commissionsDiffer(data)
   const cells = useMemo(() => monthGrid(year, month), [year, month])
+  const weeks = useMemo(() => {
+    const list: CalendarCell[][] = []
+    for (let i = 0; i < cells.length; i += 7) list.push(cells.slice(i, i + 7))
+    return list
+  }, [cells])
 
   return (
     <div className={both ? 'grid both' : 'grid'}>
-      {cells.map((cell) => {
-        const reservas = both ? [] : reservationsOn(data, departments[0], cell.iso)
-        const reserva = reservas[0]
-        const salidas = both ? [] : checkoutsOn(data, departments[0], cell.iso)
-        const price = both ? null : priceFor(data, departments[0], cell.iso)
-        const withUSD = !both && price !== null && reserva?.channel !== 'whatsapp'
-        const usdAirbnb = withUSD ? platformPriceUSD(data, departments[0], cell.iso, 'airbnb') : null
-        const usdBooking = withUSD && different
-          ? platformPriceUSD(data, departments[0], cell.iso, 'booking')
-          : null
-        const classes = [
-          'day',
-          both ? 'split-mode' : '',
-          cell.inMonth ? '' : 'outside',
-          cell.iso === today ? 'today' : '',
-          cell.iso === selectedDate ? 'selected' : '',
-          reserva ? `reserved ${reserva.channel}` : '',
-          reserva?.checkIn === cell.iso ? 'start' : '',
-          reserva && isLastNight(reserva, cell.iso) ? 'end' : '',
-          salidas.length && !reserva ? 'checkout-only' : '',
-        ].filter(Boolean).join(' ')
-
+      {weeks.map((week, weekIndex) => {
+        const segments = departments.flatMap((department) =>
+          weekSegments(data, department, week).map((segment) => segment),
+        )
         return (
-          <button
-            key={cell.iso}
-            className={classes}
-            data-date={cell.iso}
-            onClick={() => onSelectDate(cell.iso)}
-          >
-            {both ? (
-              <>
-                <span className="day-top day-top-split">
-                  <span className="day-number">{cell.day}</span>
-                  {cell.iso === today && <span className="today-dot" />}
-                </span>
-                <span className="day-split">
-                  {departments.map((department) => (
-                    <DayHalf
-                      key={department}
-                      data={data}
-                      department={department}
-                      iso={cell.iso}
-                    />
-                  ))}
-                </span>
-              </>
-            ) : (
-              <span className="day-inner">
-                <span className="day-top">
-                  <span className="day-number">{cell.day}</span>
-                  {cell.iso === today && <span className="today-dot" />}
-                </span>
-                {reserva ? (
-                  <>
-                    <span className="day-guest">{reserva.guestName}</span>
-                    <span className="day-price-small">
-                      {price === null ? '—' : money(price)}
+          <div className="week" key={weekIndex}>
+            {week.map((cell) => {
+              const reservas = both ? [] : reservationsOn(data, departments[0], cell.iso)
+              const reserva = reservas[0]
+              const salidas = both ? [] : checkoutsOn(data, departments[0], cell.iso)
+              const price = both ? null : priceFor(data, departments[0], cell.iso)
+              const multi = reserva ? isMultiNight(reserva) : false
+              const withUSD = !both && price !== null && reserva?.channel !== 'whatsapp'
+              const usdAirbnb = withUSD ? platformPriceUSD(data, departments[0], cell.iso, 'airbnb') : null
+              const usdBooking = withUSD && different
+                ? platformPriceUSD(data, departments[0], cell.iso, 'booking')
+                : null
+              const classes = [
+                'day',
+                both ? 'split-mode' : '',
+                cell.inMonth ? '' : 'outside',
+                cell.iso === today ? 'today' : '',
+                cell.iso === selectedDate ? 'selected' : '',
+                reserva ? `reserved ${reserva.channel}` : '',
+                reserva?.checkIn === cell.iso ? 'start' : '',
+                reserva && isLastNight(reserva, cell.iso) ? 'end' : '',
+                salidas.length && !reserva ? 'checkout-only' : '',
+              ].filter(Boolean).join(' ')
+
+              return (
+                <button
+                  key={cell.iso}
+                  className={classes}
+                  data-date={cell.iso}
+                  onClick={() => onSelectDate(cell.iso)}
+                >
+                  {both ? (
+                    <>
+                      <span className="day-top day-top-split">
+                        <span className="day-number">{cell.day}</span>
+                        {cell.iso === today && <span className="today-dot" />}
+                      </span>
+                      <span className="day-split">
+                        {departments.map((department) => (
+                          <DayHalf
+                            key={department}
+                            data={data}
+                            department={department}
+                            iso={cell.iso}
+                          />
+                        ))}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="day-inner">
+                      <span className="day-top">
+                        <span className="day-number">{cell.day}</span>
+                        {cell.iso === today && <span className="today-dot" />}
+                      </span>
+                      {reserva ? (
+                        multi ? (
+                          <span className="bar-slot" aria-hidden="true" />
+                        ) : (
+                          <span className="single-night">
+                            <span className={`channel-badge ${reserva.channel}`}>
+                              {CHANNEL_INITIAL[reserva.channel]}
+                            </span>
+                            <span className={price === null ? 'day-price empty' : 'day-price'}>
+                              {price === null ? '—' : money(price)}
+                            </span>
+                          </span>
+                        )
+                      ) : (
+                        <span className={price === null ? 'day-price empty' : 'day-price'}>
+                          {price === null ? 'sin tarifa' : money(price)}
+                        </span>
+                      )}
+                      {withUSD && different && usdAirbnb !== null && usdBooking !== null ? (
+                        <>
+                          <span className="day-usd">AB {usdMoney(usdAirbnb)}</span>
+                          <span className="day-usd">BK {usdMoney(usdBooking)}</span>
+                        </>
+                      ) : withUSD ? (
+                        <span className={usdAirbnb === null ? 'day-usd missing' : 'day-usd'}>
+                          {usdAirbnb === null ? ' sin cotiz.' : usdMoney(usdAirbnb)}
+                        </span>
+                      ) : null}
+                      {salidas.length > 0 && (
+                        <span className="day-checkout">salida{salidas.length > 1 ? ` ×${salidas.length}` : ''}</span>
+                      )}
+                      {reservas.length > 1 && <span className="day-count">+{reservas.length - 1}</span>}
                     </span>
-                  </>
-                ) : (
-                  <span className={price === null ? 'day-price empty' : 'day-price'}>
-                    {price === null ? 'sin tarifa' : money(price)}
-                  </span>
-                )}
-                {withUSD && (different ? (
-                  <span className={usdAirbnb === null ? 'day-usd missing' : 'day-usd'}>
-                    {usdAirbnb === null
-                      ? ' sin cotiz.'
-                      : ` AB ${usdMoney(usdAirbnb)} · BK ${usdBooking === null ? '—' : usdMoney(usdBooking)}`}
-                  </span>
-                ) : (
-                  <span className={usdAirbnb === null ? 'day-usd missing' : 'day-usd'}>
-                    {usdAirbnb === null ? ' sin cotiz.' : ` Plataformas ${usdMoney(usdAirbnb)}`}
-                  </span>
-                ))}
-                {salidas.length > 0 && (
-                  <span className="day-checkout">salida{salidas.length > 1 ? ` ×${salidas.length}` : ''}</span>
-                )}
-                {reservas.length > 1 && <span className="day-count">+{reservas.length - 1}</span>}
-              </span>
-            )}
-          </button>
+                  )}
+                </button>
+              )
+            })}
+            {segments.map((segment) => (
+              <ReservationBar
+                key={`${segment.reservation.id}-${segment.startCol}`}
+                segment={segment}
+                both={both}
+              />
+            ))}
+          </div>
         )
       })}
     </div>

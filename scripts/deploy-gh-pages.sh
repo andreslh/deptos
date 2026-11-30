@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 BASE_PATH=/deptos/ npm run build
+npm run check:seed
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
