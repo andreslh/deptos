@@ -50,7 +50,50 @@ No se modela lo que Airbnb/Booking liquidan después: solo se muestra lo que el 
 
 ## Datos
 
-Los datos se guardan en **IndexedDB del navegador**, no en un servidor. Si usás otro navegador o equipo, importá el JSON exportado.
+La app tiene dos modos:
+
+- **Local (sin configurar nada):** guarda todo en **IndexedDB del navegador**. Sirve para desarrollo, pero cada equipo tiene sus propios datos. Arriba del calendario aparece un aviso.
+- **Nube (con Supabase):** exige login y guarda en Postgres. Los cambios se ven en todos los equipos y el celular casi al instante (Realtime). Es el modo pensado para usar de verdad.
+
+En modo nube igual se mantiene una **copia local de lectura** para que la app abra rápido y muestre los últimos datos si no hay señal. La fuente de verdad siempre es Supabase.
+
+### Puesta en marcha en la nube (gratis)
+
+1. Crear un proyecto en [supabase.com](https://supabase.com) (plan Free).
+2. En **Project Settings → API** copiar la **Project URL** y la **publishable key** (o la vieja `anon` key). La publishable/anon es pública: lo que protege los datos es RLS.
+3. Aplicar el esquema, con una de estas dos formas:
+   - **Manual:** en **SQL Editor** pegar y ejecutar [`supabase/migrations/20261130000000_init.sql`](supabase/migrations/20261130000000_init.sql).
+   - **Automática:** si conectaste el repo en **Project Settings → Integrations → GitHub**, el archivo de `supabase/migrations/` se aplica solo al pushear a `main`.
+
+   Crea las tablas, activa RLS y Realtime. Se puede correr más de una vez sin problema.
+4. En **Authentication → Users** crear las cuentas (con *Auto Confirm User*). Después desactivá **Allow new users to sign up** para que nadie más pueda registrarse.
+5. Copiar `.env.example` a `.env.local` y completar:
+
+   ```bash
+   VITE_SUPABASE_URL=https://tuproyecto.supabase.co
+   VITE_SUPABASE_ANON_KEY=sb_publishable_...
+   ```
+
+6. `npm run dev` y entrar con el email y la contraseña creados.
+7. Si la base está vacía, la app ofrece **cargar los datos iniciales de la planilla** o podés usar **Importar** con un JSON exportado.
+
+> La publishable/anon key puede ir en el frontend. **Nunca** pongas la `service_role`/secret key en variables `VITE_*`: esa key se saltea RLS.
+
+### Deploy del frontend
+
+Cloudflare Pages, plan Free (permite uso comercial y no cobra ancho de banda estático):
+
+1. Subir el repo a GitHub.
+2. En Cloudflare → **Workers & Pages → Create → Pages → Connect to Git**.
+3. Build command `npm run build`, output directory `dist`.
+4. En **Settings → Environment variables** cargar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (no van en el repo).
+5. Cada push a `main` redeploya. Queda una URL `*.pages.dev` con HTTPS.
+
+Para el celular: abrir esa URL y usar **Agregar a pantalla de inicio**. Funciona como app (PWA), sin tiendas.
+
+> Supabase Free **pausa** el proyecto después de 7 días sin actividad. Con uso normal no pasa; si te preocupa, un cron diario (GitHub Actions) que haga un `select` lo mantiene despierto. Tampoco tiene backups automáticos: usá **Exportar** de vez en cuando.
+
+### Datos iniciales de la planilla
 
 El contenido inicial se importó de `~/Desktop/deptos.xlsx` con `scripts/import_xlsx.py`:
 
@@ -65,6 +108,7 @@ El script agrupa las filas-noche de la planilla en reservas, junta las noches co
 ## Modelo
 
 - `Reserva`: huesped, canal (`whatsapp | airbnb | booking`), contacto, teléfono, check-in, check-out, notas y pagos.
+- `Pago`: ítem suelto de una reserva (seña, saldo). En la nube vive en su propia tabla, con borrado en cascada.
 - `Noche`: se deriva del rango; ninguna se guarda por separado.
 - `Tarifa`: regla por rango + excepción por fecha, en pesos. `precio(fecha) = excepción ?? regla`.
 - `Cotización`: `{ fecha, pesosPorDólar }`, vigente desde esa fecha.
@@ -76,4 +120,4 @@ Los totales generales de la planilla quedaron fuera de esta versión.
 
 ## Stack
 
-React + TypeScript + Vite, `idb` para persistencia local. Sin backend.
+React + TypeScript + Vite. Persistencia local con `idb` y, en modo nube, Supabase (Postgres + Auth + Realtime). Deploy estático en Cloudflare Pages. Sin backend propio.
