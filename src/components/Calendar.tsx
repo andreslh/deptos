@@ -36,6 +36,19 @@ function monthFromIndex(index: number): { year: number; month: number } {
   return { year: Math.floor(index / 12), month: ((index % 12) + 12) % 12 }
 }
 
+/** El scroll no muestra nada anterior a noviembre 2026. */
+const EARLIEST_MONTH = monthIndex(2026, 10)
+
+function clampMonth(index: number): number {
+  return Math.max(EARLIEST_MONTH, index)
+}
+
+function monthStartISO(index: number): string {
+  const { year, month } = monthFromIndex(index)
+  const monthNumber = String(month + 1).padStart(2, '0')
+  return `${year}-${monthNumber}-01`
+}
+
 function indexOfISO(iso: string): number {
   const [year, month] = iso.split('-').map(Number)
   return monthIndex(year, month - 1)
@@ -45,7 +58,7 @@ function deptLabel(department: Department): string {
   return department === 'sur' ? 'Sur' : 'Norte'
 }
 
-/** En el celular escondemos moneda y centavos para que entre el precio en la celda. */
+/** En el celular escondemos los centavos para que entre el precio; la moneda queda visible. */
 function UsdValue({ value, tag }: { value: number; tag?: string }) {
   const text = usdMoney(value)
   const digits = text.match(/\d/)
@@ -348,15 +361,17 @@ export function Calendar({
   scrollRequest,
   onSelectDate,
 }: Props) {
-  const initialIndex = useMemo(() => indexOfISO(initialDate), [initialDate])
+  const initialIndex = useMemo(() => clampMonth(indexOfISO(initialDate)), [initialDate])
   const [range, setRange] = useState(() => ({
-    start: initialIndex - 1,
+    start: clampMonth(initialIndex - 1),
     end: initialIndex + MONTHS_PER_LOAD - 1,
   }))
   const scrollRef = useRef<HTMLDivElement>(null)
   const topSentinel = useRef<HTMLDivElement>(null)
   const bottomSentinel = useRef<HTMLDivElement>(null)
-  const pendingScroll = useRef<string | null>(initialDate)
+  const pendingScroll = useRef<string | null>(
+    indexOfISO(initialDate) < EARLIEST_MONTH ? monthStartISO(EARLIEST_MONTH) : initialDate,
+  )
   const lastNonce = useRef<number | null>(null)
   const prependAdjust = useRef<{ height: number; top: number } | null>(null)
 
@@ -406,8 +421,11 @@ export function Calendar({
         if (entry.target === bottom) {
           setRange((actual) => ({ ...actual, end: actual.end + MONTHS_PER_LOAD }))
         } else if (entry.target === top) {
-          prependAdjust.current = { height: container.scrollHeight, top: container.scrollTop }
-          setRange((actual) => ({ ...actual, start: actual.start - MONTHS_PER_LOAD }))
+          setRange((actual) => {
+            if (actual.start <= EARLIEST_MONTH) return actual
+            prependAdjust.current = { height: container.scrollHeight, top: container.scrollTop }
+            return { ...actual, start: clampMonth(actual.start - MONTHS_PER_LOAD) }
+          })
         }
       }
     }, { root: container, rootMargin: '250px 0px', threshold: 0 })
@@ -420,17 +438,20 @@ export function Calendar({
   useEffect(() => {
     if (!scrollRequest || scrollRequest.nonce === lastNonce.current) return
     lastNonce.current = scrollRequest.nonce
-    const index = indexOfISO(scrollRequest.iso)
+    const index = clampMonth(indexOfISO(scrollRequest.iso))
+    const iso = indexOfISO(scrollRequest.iso) < EARLIEST_MONTH
+      ? monthStartISO(EARLIEST_MONTH)
+      : scrollRequest.iso
     const alreadyRendered = Boolean(
       scrollRef.current?.querySelector(`[data-month-index="${index}"]`),
     )
     if (alreadyRendered) {
-      scrollToISO(scrollRequest.iso)
+      scrollToISO(iso)
       return
     }
-    pendingScroll.current = scrollRequest.iso
+    pendingScroll.current = iso
     setRange((actual) => ({
-      start: Math.min(actual.start, index - 1),
+      start: clampMonth(Math.min(actual.start, index - 1)),
       end: Math.max(actual.end, index + 2),
     }))
   }, [scrollRequest])

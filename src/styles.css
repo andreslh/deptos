@@ -387,13 +387,17 @@ button { cursor: pointer; }
 
 /* ---------- vista Sur + Norte en la misma celda ---------- */
 
+.grid.both {
+  --split-head: 28px;
+  --lane-bar: 18px;
+}
 .grid.both .day { min-height: 160px; }
 
 .day-top-split {
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  height: var(--split-head);
   padding: 0 7px;
   border-bottom: 1px solid var(--line);
 }
@@ -401,7 +405,7 @@ button { cursor: pointer; }
 .day-split {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 28px);
+  height: calc(100% - var(--split-head));
 }
 
 .dept-half {
@@ -438,15 +442,22 @@ button { cursor: pointer; }
   font-weight: 700;
   color: var(--muted);
 }
-.dept-half .bar-slot { height: 18px; }
+.dept-half .bar-slot { flex: 1; height: auto; min-height: var(--lane-bar); }
 .dept-half .single-night { display: flex; align-items: center; gap: 4px; }
 .dept-half .single-night .day-price { font-size: 11px; }
 .dept-half .channel-badge { width: 14px; height: 14px; border-radius: 4px; font-size: 8px; }
 .res-bar.one-night { padding: 0 5px; gap: 4px; }
 .res-bar.one-night .res-bar-name { font-size: 10px; }
 .res-bar.one-night .res-bar-total { font-size: 9px; line-height: 14px; padding: 0 4px; }
-.res-bar.lane-sur { top: 43px; height: 18px; }
-.res-bar.lane-norte { top: calc(50% + 29px); height: 18px; }
+/* Cada barra queda al centro de su mitad (Sur arriba, Norte abajo). */
+.res-bar.lane-sur,
+.res-bar.lane-norte { height: var(--lane-bar); }
+.res-bar.lane-sur {
+  top: calc(var(--split-head) + (100% - var(--split-head)) / 4 - var(--lane-bar) / 2);
+}
+.res-bar.lane-norte {
+  top: calc(var(--split-head) + (100% - var(--split-head)) * 3 / 4 - var(--lane-bar) / 2);
+}
 .res-bar.lane-sur .res-bar-name,
 .res-bar.lane-norte .res-bar-name { font-size: 10px; }
 .res-bar.lane-sur .res-bar-total,
@@ -964,10 +975,18 @@ td { font-size: 12px; padding: 8px 6px; border-bottom: 1px solid #f2e9dc; }
   .month-heading { position: static; }
   .day { min-height: 58px; }
   .day-inner { padding: 3px; gap: 1px; overflow: hidden; }
+  .grid.both { --split-head: 15px; }
   .day-top { height: 15px; }
+  .day-top.day-top-split { height: var(--split-head); }
   .day-number { font-size: 12px; }
+  .day-price,
+  .dept-half .day-price,
+  .single-price {
+    font-weight: 500;
+    letter-spacing: -0.04em;
+  }
   .day-price { font-size: 8px; }
-  .day-price.empty { font-size: 7px; }
+  .day-price.empty { font-size: 7px; letter-spacing: 0; }
   .day-guest { font-size: 9px; }
   .day-usd { font-size: 7px; }
   .single-night { display: grid; }
@@ -975,10 +994,11 @@ td { font-size: 12px; padding: 8px 6px; border-bottom: 1px solid #f2e9dc; }
   .single-night-name, .half-guest { display: none; }
   .single-price { font-size: 9px; }
   .res-bar.one-night, .bar-slot.single-slot { display: none; }
-  .usd-currency, .usd-cents { display: none; }
+  .usd-cents { display: none; }
   .usd-tag { font-size: 6px; }
   .single-night .channel-badge { width: 12px; height: 12px; border-radius: 3px; font-size: 7px; }
-  .res-bar { top: 21px; height: 18px; padding: 0 4px; }
+  .grid:not(.both) .res-bar { top: 21px; height: 18px; padding: 0 4px; }
+  .res-bar.lane-sur, .res-bar.lane-norte { padding: 0 4px; }
   .res-bar-name { font-size: 9px; }
   .res-bar-total { display: none; }
   .bar-slot { height: 18px; }
