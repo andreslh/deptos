@@ -75,19 +75,23 @@ En modo nube igual se mantiene una **copia local de lectura** para que la app ab
    ```
 
 6. `npm run dev` y entrar con el email y la contraseña creados.
-7. Si la base está vacía, la app ofrece **cargar los datos iniciales de la planilla** o podés usar **Importar** con un JSON exportado.
+7. Cargar los datos iniciales: en **SQL Editor** pegar y ejecutar [`supabase/seed.sql`](supabase/seed.sql). No borra nada y saltea las filas que ya existen. También podés usar **Importar** con un JSON exportado.
 
 > La publishable/anon key puede ir en el frontend. **Nunca** pongas la `service_role`/secret key en variables `VITE_*`: esa key se saltea RLS.
 
 ### Deploy del frontend
 
-Cloudflare Pages, plan Free (permite uso comercial y no cobra ancho de banda estático):
+Cloudflare Pages, plan Free (funciona con repo privado, permite uso comercial y no cobra ancho de banda estático):
 
 1. Subir el repo a GitHub.
 2. En Cloudflare → **Workers & Pages → Create → Pages → Connect to Git**.
 3. Build command `npm run build`, output directory `dist`.
 4. En **Settings → Environment variables** cargar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (no van en el repo).
 5. Cada push a `main` redeploya. Queda una URL `*.pages.dev` con HTTPS.
+
+La app usa Node 22 (`.nvmrc`). Si el build falla por la versión de Node, agregá la variable `NODE_VERSION=22` en el mismo panel de Environment variables.
+
+`public/_headers` agrega cabeceras de seguridad y cache largo para los assets. No hace falta configurar rutas: es una sola página.
 
 Para el celular: abrir esa URL y usar **Agregar a pantalla de inicio**. Funciona como app (PWA), sin tiendas.
 
