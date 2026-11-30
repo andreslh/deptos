@@ -45,6 +45,25 @@ function deptLabel(department: Department): string {
   return department === 'sur' ? 'Sur' : 'Norte'
 }
 
+/** En el celular escondemos moneda y centavos para que entre el precio en la celda. */
+function UsdValue({ value, tag }: { value: number; tag?: string }) {
+  const text = usdMoney(value)
+  const digits = text.match(/\d/)
+  const currency = digits ? text.slice(0, digits.index) : ''
+  const rest = digits ? text.slice(digits.index!) : text
+  const comma = rest.indexOf(',')
+  const amount = comma === -1 ? rest : rest.slice(0, comma)
+  const cents = comma === -1 ? '' : rest.slice(comma)
+  return (
+    <>
+      {tag && <span className="usd-tag">{tag} </span>}
+      {currency && <span className="usd-currency">{currency}</span>}
+      {amount}
+      {cents && <span className="usd-cents">{cents}</span>}
+    </>
+  )
+}
+
 const CHANNEL_INITIAL: Record<Channel, string> = {
   whatsapp: 'W',
   airbnb: 'A',
@@ -62,6 +81,7 @@ interface BarSegment {
   endCol: number
   startsHere: boolean
   endsHere: boolean
+  single: boolean
   total: number
 }
 
@@ -72,8 +92,7 @@ function weekSegments(data: AppData, department: Department, week: CalendarCell[
   let col = 0
   while (col < week.length) {
     const reservation = active[col]
-    // Las reservas de una noche se muestran con la inicial y el precio, sin barra.
-    if (!reservation || !isMultiNight(reservation)) {
+    if (!reservation) {
       col += 1
       continue
     }
@@ -85,6 +104,7 @@ function weekSegments(data: AppData, department: Department, week: CalendarCell[
       endCol: end,
       startsHere: reservation.checkIn === week[col].iso,
       endsHere: isLastNight(reservation, week[end].iso),
+      single: !isMultiNight(reservation),
       total: reservationTotal(data, reservation),
     })
     col = end + 1
@@ -94,9 +114,10 @@ function weekSegments(data: AppData, department: Department, week: CalendarCell[
 
 /** Barra continua de una reserva; cruza las celdas y no intercepta clics. */
 function ReservationBar({ segment, both }: { segment: BarSegment; both: boolean }) {
-  const { reservation, startCol, endCol, startsHere, endsHere, total } = segment
+  const { reservation, startCol, endCol, startsHere, endsHere, single, total } = segment
   const classes = [
     'res-bar',
+    single ? 'one-night' : '',
     reservation.channel,
     both ? `lane-${reservation.department}` : '',
     startsHere ? 'starts' : '',
@@ -143,20 +164,22 @@ function DayHalf({
     <span className={classes}>
       <span className="half-head">
         <span className={`half-label ${department}`}>{deptLabel(department)}</span>
+        {reserva && !multi && <span className="half-guest">{reserva.guestName}</span>}
       </span>
       {reserva ? (
-        multi ? (
-          <span className="bar-slot" aria-hidden="true" />
-        ) : (
-          <span className="single-night">
-            <span className={`channel-badge ${reserva.channel}`}>
-              {CHANNEL_INITIAL[reserva.channel]}
+        <>
+          <span className={multi ? 'bar-slot' : 'bar-slot single-slot'} aria-hidden="true" />
+          {!multi && (
+            <span className="single-night">
+              <span className={`channel-badge ${reserva.channel}`}>
+                {CHANNEL_INITIAL[reserva.channel]}
+              </span>
+              <span className={price === null ? 'day-price empty' : 'day-price'}>
+                {price === null ? '—' : money(price)}
+              </span>
             </span>
-            <span className={price === null ? 'day-price empty' : 'day-price'}>
-              {price === null ? '—' : money(price)}
-            </span>
-          </span>
-        )
+          )}
+        </>
       ) : (
         <span className={price === null ? 'day-price empty' : 'day-price'}>
           {price === null ? '—' : money(price)}
@@ -164,12 +187,12 @@ function DayHalf({
       )}
       {withUSD && different && usdAirbnb !== null && usdBooking !== null ? (
         <>
-          <span className="half-usd">AB {usdMoney(usdAirbnb)}</span>
-          <span className="half-usd">BK {usdMoney(usdBooking)}</span>
+          <span className="half-usd"><UsdValue value={usdAirbnb} tag="AB" /></span>
+          <span className="half-usd"><UsdValue value={usdBooking} tag="BK" /></span>
         </>
       ) : withUSD ? (
         <span className={usdAirbnb === null ? 'half-usd missing' : 'half-usd'}>
-          {usdAirbnb === null ? 'sin cotiz.' : usdMoney(usdAirbnb)}
+          {usdAirbnb === null ? 'sin cotiz.' : <UsdValue value={usdAirbnb} />}
         </span>
       ) : null}
       {salidas.length > 0 && <span className="half-checkout">salida</span>}
@@ -265,18 +288,20 @@ function MonthGrid({
                         {cell.iso === today && <span className="today-dot" />}
                       </span>
                       {reserva ? (
-                        multi ? (
-                          <span className="bar-slot" aria-hidden="true" />
-                        ) : (
-                          <span className="single-night">
-                            <span className={`channel-badge ${reserva.channel}`}>
-                              {CHANNEL_INITIAL[reserva.channel]}
+                        <>
+                          <span className={multi ? 'bar-slot' : 'bar-slot single-slot'} aria-hidden="true" />
+                          {!multi && (
+                            <span className="single-night">
+                              <span className={`channel-badge ${reserva.channel}`}>
+                                {CHANNEL_INITIAL[reserva.channel]}
+                              </span>
+                              <span className="single-night-name">{reserva.guestName}</span>
+                              <span className={price === null ? 'single-price empty' : 'single-price'}>
+                                {price === null ? '—' : money(price)}
+                              </span>
                             </span>
-                            <span className={price === null ? 'day-price empty' : 'day-price'}>
-                              {price === null ? '—' : money(price)}
-                            </span>
-                          </span>
-                        )
+                          )}
+                        </>
                       ) : (
                         <span className={price === null ? 'day-price empty' : 'day-price'}>
                           {price === null ? 'sin tarifa' : money(price)}
@@ -284,12 +309,12 @@ function MonthGrid({
                       )}
                       {withUSD && different && usdAirbnb !== null && usdBooking !== null ? (
                         <>
-                          <span className="day-usd">AB {usdMoney(usdAirbnb)}</span>
-                          <span className="day-usd">BK {usdMoney(usdBooking)}</span>
+                          <span className="day-usd"><UsdValue value={usdAirbnb} tag="AB" /></span>
+                          <span className="day-usd"><UsdValue value={usdBooking} tag="BK" /></span>
                         </>
                       ) : withUSD ? (
                         <span className={usdAirbnb === null ? 'day-usd missing' : 'day-usd'}>
-                          {usdAirbnb === null ? ' sin cotiz.' : usdMoney(usdAirbnb)}
+                          {usdAirbnb === null ? ' sin cotiz.' : <UsdValue value={usdAirbnb} />}
                         </span>
                       ) : null}
                       {salidas.length > 0 && (

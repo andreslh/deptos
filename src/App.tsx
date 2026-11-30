@@ -61,6 +61,42 @@ export default function App() {
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null)
   const scrollNonce = useRef(0)
   const [modal, setModal] = useState<ModalState>(null)
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const actionsRef = useRef<HTMLDivElement>(null)
+
+  // Menú de acciones: se cierra al hacer clic afuera o con Escape.
+  useEffect(() => {
+    if (!actionsOpen) return
+    function onPointerDown(event: PointerEvent) {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setActionsOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [actionsOpen])
+
+  // En el celular el detalle de la noche se abre como modal: frena el fondo y cierra con Escape.
+  useEffect(() => {
+    if (!selectedDate) return
+    const media = window.matchMedia('(max-width: 1000px)')
+    if (!media.matches) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSelectedDate(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previous
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [selectedDate])
 
   // Realtime + escrituras: evita recargar mientras hay un guardado en vuelo.
   const busy = useRef(0)
@@ -357,18 +393,47 @@ export default function App() {
           <button className="btn primary" onClick={() => setModal({ kind: 'new', date: selectedDate ?? undefined })}>
             + Nueva reserva
           </button>
-          <button className="btn ghost" onClick={() => setModal({ kind: 'rules' })}>Tarifas</button>
-          <button className="btn ghost" onClick={() => setModal({ kind: 'commissions' })}>
-            Comisiones
-          </button>
-          <button
-            className={latestRate === null ? 'btn ghost rate-btn missing' : 'btn ghost rate-btn'}
-            onClick={() => setModal({ kind: 'rates' })}
-            title="Cotizaciones históricas del dólar"
-          >
-            USD 1 = {latestRate === null ? '—' : money(latestRate)}
-          </button>
-          <button className="btn ghost" onClick={exportJSON}>Exportar</button>
+          <div className="actions-menu" ref={actionsRef}>
+            <button
+              className="btn ghost actions-trigger"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((open) => !open)}
+            >
+              Acciones <span className="actions-caret" aria-hidden="true">▾</span>
+            </button>
+            {actionsOpen && (
+              <div className="actions-dropdown" role="menu">
+                <button
+                  role="menuitem"
+                  onClick={() => { setActionsOpen(false); setModal({ kind: 'rules' }) }}
+                >
+                  Tarifas
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => { setActionsOpen(false); setModal({ kind: 'commissions' }) }}
+                >
+                  Comisiones
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => { setActionsOpen(false); setModal({ kind: 'rates' }) }}
+                >
+                  Cotización USD
+                  <span className={latestRate === null ? 'menu-hint missing' : 'menu-hint'}>
+                    {latestRate === null ? '—' : money(latestRate)}
+                  </span>
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => { setActionsOpen(false); exportJSON() }}
+                >
+                  Exportar
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -407,16 +472,23 @@ export default function App() {
         />
 
         {selectedDate && (
-          <DayPanel
-            data={data}
-            departments={departments}
-            date={selectedDate}
-            onClose={() => setSelectedDate(null)}
-            onNewReservation={(date, dept) => setModal({ kind: 'new', date, department: dept })}
-            onEditReservation={(reservation) => setModal({ kind: 'edit', reservation })}
-            onDeleteReservation={deleteReservation}
-            onSetPrice={setPrice}
-          />
+          <div
+            className="panel-layer"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setSelectedDate(null)
+            }}
+          >
+            <DayPanel
+              data={data}
+              departments={departments}
+              date={selectedDate}
+              onClose={() => setSelectedDate(null)}
+              onNewReservation={(date, dept) => setModal({ kind: 'new', date, department: dept })}
+              onEditReservation={(reservation) => setModal({ kind: 'edit', reservation })}
+              onDeleteReservation={deleteReservation}
+              onSetPrice={setPrice}
+            />
+          </div>
         )}
       </main>
 
