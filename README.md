@@ -79,21 +79,21 @@ En modo nube igual se mantiene una **copia local de lectura** para que la app ab
 
 > La publishable/anon key puede ir en el frontend. **Nunca** pongas la `service_role`/secret key en variables `VITE_*`: esa key se saltea RLS.
 
-### Deploy del frontend
+### Deploy del frontend (GitHub Pages)
 
-Cloudflare Pages, plan Free (funciona con repo privado, permite uso comercial y no cobra ancho de banda estático):
+El repo es público y el sitio queda en <https://andreslh.github.io/deptos/>.
 
-1. Subir el repo a GitHub.
-2. En Cloudflare → **Workers & Pages → Create → Pages → Connect to Git**.
-3. Build command `npm run build`, output directory `dist`.
-4. En **Settings → Environment variables** cargar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (no van en el repo).
-5. Cada push a `main` redeploya. Queda una URL `*.pages.dev` con HTTPS.
+1. En GitHub → **Settings → Pages**, Source: rama `gh-pages`, carpeta `/ (root)`.
+2. Para publicar: `npm run deploy`. Compila con `BASE_PATH=/deptos/` y hace un push forzado de `dist` a la rama `gh-pages`.
+3. No se redeploya solo con cada push a `main`: hay que correr `npm run deploy` después de cada cambio.
 
-La app usa Node 22 (`.nvmrc`). Si el build falla por la versión de Node, agregá la variable `NODE_VERSION=22` en el mismo panel de Environment variables.
+El build usa el `.env.local` de tu máquina, así que las dos `VITE_*` tienen que estar cargadas ahí **antes** de deployar. Si faltan, el sitio publicado arranca en modo local.
 
-`public/_headers` agrega cabeceras de seguridad y cache largo para los assets. No hace falta configurar rutas: es una sola página.
+La app usa Node 22 (`.nvmrc`). `public/_headers` no aplica en GitHub Pages, pero no molesta.
 
 Para el celular: abrir esa URL y usar **Agregar a pantalla de inicio**. Funciona como app (PWA), sin tiendas.
+
+> Si algún día querés deploy automático en cada push, se puede con Cloudflare Pages o con GitHub Actions (este último requiere un token con permiso `workflow`).
 
 > Supabase Free **pausa** el proyecto después de 7 días sin actividad. Con uso normal no pasa; si te preocupa, un cron diario (GitHub Actions) que haga un `select` lo mantiene despierto. Tampoco tiene backups automáticos: usá **Exportar** de vez en cuando.
 
@@ -136,4 +136,4 @@ Los totales generales de la planilla quedaron fuera de esta versión.
 
 ## Stack
 
-React + TypeScript + Vite. Persistencia local con `idb` y, en modo nube, Supabase (Postgres + Auth + Realtime). Deploy estático en Cloudflare Pages. Sin backend propio.
+React + TypeScript + Vite. Persistencia local con `idb` y, en modo nube, Supabase (Postgres + Auth + Realtime). Deploy estático en GitHub Pages. Sin backend propio.
