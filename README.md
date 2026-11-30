@@ -75,7 +75,7 @@ En modo nube igual se mantiene una **copia local de lectura** para que la app ab
    ```
 
 6. `npm run dev` y entrar con el email y la contraseña creados.
-7. Cargar los datos iniciales: en **SQL Editor** pegar y ejecutar [`supabase/seed.sql`](supabase/seed.sql). No borra nada y saltea las filas que ya existen. También podés usar **Importar** con un JSON exportado.
+7. Cargar los datos iniciales: generar el SQL con `python3 scripts/make_seed_sql.py`, abrir `supabase/seed.sql` y pegarlo en **SQL Editor → New query → Run**. No borra nada y saltea las filas que ya existen. También podés usar **Importar** con un JSON exportado.
 
 > La publishable/anon key puede ir en el frontend. **Nunca** pongas la `service_role`/secret key en variables `VITE_*`: esa key se saltea RLS.
 
@@ -99,6 +99,8 @@ Para el celular: abrir esa URL y usar **Agregar a pantalla de inicio**. Funciona
 
 ### Datos iniciales de la planilla
 
+Los datos reales (nombres y teléfonos de huéspedes) **no se versionan**. `src/data/seed.json` y `supabase/seed.sql` están en `.gitignore`; solo se versionan los scripts que los generan.
+
 El contenido inicial se importó de `~/Desktop/deptos.xlsx` con `scripts/import_xlsx.py`:
 
 ```bash
@@ -106,6 +108,16 @@ python3 scripts/import_xlsx.py /Users/andres/Desktop/deptos.xlsx
 ```
 
 El script agrupa las filas-noche de la planilla en reservas, junta las noches contiguas del mismo huesped (por ejemplo Lorena: 31/12 + 1 y 2/1) y convierte las tarifas en reglas por rango. **No se cargó ninguna cotización inicial**: hay que cargar la primera desde el panel USD.
+
+Para pasarlas a Supabase, el mismo JSON se convierte en SQL:
+
+```bash
+python3 scripts/make_seed_sql.py
+```
+
+Eso escribe `supabase/seed.sql`, listo para pegar en **SQL Editor**. Es idempotente: no borra nada y saltea los ids que ya existen.
+
+> En un deploy la app no incluye el seed (el archivo no está en el repo), así que el modo local arranca vacío. Los datos se cargan en Supabase con el SQL de arriba.
 
 > La hoja Sur tiene, al final del bloque de febrero, tres filas con días 1, 2 y 3 repetidos (parecen un intento de extender a marzo). Se ignoran en la importación. Si eran marzo, se pueden cargar como excepción de tarifa o avisar para ajustar el script.
 

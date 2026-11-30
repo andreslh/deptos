@@ -4,3 +4,7 @@ dist/
 .DS_Store
 .env
 .env.local
+
+# Datos reales de la planilla (nombres y teléfonos de huéspedes): no se publican.
+src/data/seed.json
+supabase/seed.sql

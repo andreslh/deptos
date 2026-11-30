@@ -1,5 +1,4 @@
 import { openDB } from 'idb'
-import seed from '../data/seed.json'
 import type { AppData } from '../types'
 
 const DB_NAME = 'alquileres-deptos'
@@ -7,6 +6,17 @@ const STORE = 'kv'
 const KEY = 'data'
 const CACHE_KEY = 'remote-cache'
 const VERSION = 1
+
+/**
+ * Los datos reales de la planilla (nombres, teléfonos) no se versionan.
+ * `src/data/seed.json` está en .gitignore y se genera con
+ * `scripts/import_xlsx.py`. Si el archivo no existe (por ejemplo en un
+ * deploy, donde no se sube), el seed queda vacío y los datos se cargan
+ * desde Supabase.
+ */
+const seedFiles = import.meta.glob<{ default: Partial<AppData> }>('../data/seed.json', {
+  eager: true,
+})
 
 async function getDB() {
   return openDB(DB_NAME, VERSION, {
@@ -17,7 +27,8 @@ async function getDB() {
 }
 
 export function seedData(): AppData {
-  return normalize(structuredClone(seed) as unknown as AppData)
+  const raw = Object.values(seedFiles)[0]?.default
+  return normalize(raw ?? {})
 }
 
 function normalize(saved: Partial<AppData>): AppData {
