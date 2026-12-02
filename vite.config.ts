@@ -32,6 +32,10 @@ export default defineConfig(({ command }) => {
   const includeSeed = process.env.SEED === '1' || (command === 'serve' && process.env.SEED !== '0')
   return {
     base,
+    // Preferir TypeScript: puede haber .js sueltos generados por el editor y no deben ganarle al fuente.
+    resolve: {
+      extensions: ['.ts', '.tsx', '.mjs', '.js', '.jsx', '.json'],
+    },
     plugins: [react(), seedPlugin(includeSeed)],
     server: {
       host: '0.0.0.0',

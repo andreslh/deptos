@@ -245,6 +245,10 @@ export default function App() {
     })
     void persist(() => repo.saveReservation(reservation))
     setModal(null)
+    // Si la reserva cambió de depto, seguimos su nueva ubicación.
+    if (viewMode !== 'both' && viewMode !== reservation.department) {
+      setViewMode(reservation.department)
+    }
     setSelectedDate(reservation.checkIn)
     focusDate(reservation.checkIn)
   }
@@ -530,6 +534,7 @@ export default function App() {
         <ReservationForm
           data={data}
           department={modal.reservation.department}
+          allowDepartmentChange
           reservation={modal.reservation}
           onClose={() => setModal(null)}
           onSave={saveReservation}

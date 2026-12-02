@@ -60,6 +60,8 @@ export function ReservationForm({
   }
   const desglose = breakdownFor(data, preview)
   const different = commissionsDiffer(data)
+  const conflict = hasConflict(data, formDepartment, checkIn, checkOut, reservation?.id)
+  const moving = Boolean(reservation && reservation.department !== formDepartment)
   const pct = commissionPercent(data, channel)
   const fmt = (amount: number, currency: 'ARS' | 'USD') =>
     currency === 'USD' ? usdMoney(amount) : money(amount)
@@ -77,8 +79,12 @@ export function ReservationForm({
     event.preventDefault()
     if (!guestName.trim()) return setError('Poné el nombre del huesped.')
     if (checkOut <= checkIn) return setError('El check-out tiene que ser posterior al check-in.')
-    if (hasConflict(data, formDepartment, checkIn, checkOut, reservation?.id)) {
-      return setError('Ya hay una reserva que se superpone con esas fechas.')
+    if (conflict) {
+      return setError(
+        moving
+          ? `El depto ${formDepartment === 'sur' ? 'Sur' : 'Norte'} ya tiene una reserva en esas fechas.`
+          : 'Ya hay una reserva que se superpone con esas fechas.',
+      )
     }
     onSave({
       id: reservation?.id ?? newId(),
@@ -122,6 +128,14 @@ export function ReservationForm({
                       <option key={dept.value} value={dept.value}>{dept.label}</option>
                     ))}
                   </select>
+                  {moving && conflict && (
+                    <span className="error-text">
+                      El depto {formDepartment === 'sur' ? 'Sur' : 'Norte'} ya tiene una reserva en esas fechas.
+                    </span>
+                  )}
+                  {moving && !conflict && (
+                    <span className="hint">Se mueve al depto {formDepartment === 'sur' ? 'Sur' : 'Norte'} con las mismas fechas y pagos.</span>
+                  )}
                 </label>
               </div>
             )}

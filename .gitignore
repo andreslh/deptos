@@ -8,3 +8,7 @@ dist/
 # Datos reales de la planilla (nombres y teléfonos de huéspedes): no se publican.
 src/data/seed.json
 supabase/seed.sql
+
+# Artefactos de compilación sueltos (el fuente es TypeScript).
+src/**/*.js
+vite.config.js
