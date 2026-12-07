@@ -220,7 +220,7 @@ export default function App() {
 
   if (!data) return <div className="loading">Cargando reservas…</div>
 
-  const initialDate = firstDateWithData(data, ['sur', 'norte']) ?? todayISO()
+  const initialDate = todayISO()
   const isEmpty =
     data.reservations.length === 0 &&
     data.priceRules.length === 0 &&
