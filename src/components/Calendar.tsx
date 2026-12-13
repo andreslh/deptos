@@ -374,6 +374,10 @@ export function Calendar({
   )
   const lastNonce = useRef<number | null>(null)
   const prependAdjust = useRef<{ height: number; top: number } | null>(null)
+  // Fecha, mes y desplazamiento visibles: se usan para no saltar al cambiar de vista.
+  const scrollAnchor = useRef<{ iso: string; month: string; offset: number } | null>(null)
+  const viewKey = departments.join(',')
+  const previousViewKey = useRef(viewKey)
 
   const indices = useMemo(
     () => Array.from({ length: range.end - range.start + 1 }, (_, i) => range.start + i),
@@ -394,6 +398,52 @@ export function Calendar({
     container.scrollTo({ top: Math.max(0, top), behavior })
   }
 
+  /** Guarda qué día está arriba del viewport y con qué desplazamiento. */
+  function rememberScrollAnchor() {
+    const container = scrollRef.current
+    if (!container) return
+    const top = container.getBoundingClientRect().top
+    // Medir solo el mes visible evita recorrer todo el calendario en cada scroll.
+    for (const block of container.querySelectorAll<HTMLElement>('.month-block')) {
+      if (block.getBoundingClientRect().bottom <= top + 1) continue
+      for (const day of block.querySelectorAll<HTMLElement>('.grid .day')) {
+        const rect = day.getBoundingClientRect()
+        if (rect.bottom <= top + 1) continue
+        scrollAnchor.current = {
+          iso: day.dataset.date ?? '',
+          month: block.dataset.monthIndex ?? '',
+          offset: Math.max(0, top - rect.top),
+        }
+        return
+      }
+    }
+  }
+
+  /** Vuelve a dejar ese día en el mismo lugar tras un cambio de vista. */
+  function restoreScrollAnchor() {
+    const container = scrollRef.current
+    const anchor = scrollAnchor.current
+    if (!container || !anchor?.iso) return
+    const day = container.querySelector<HTMLElement>(
+      `.month-block[data-month-index="${anchor.month}"] .day[data-date="${anchor.iso}"]`,
+    )
+    if (!day) return
+    // offset = alto del contenedor - alto del día al momento de recordar.
+    // Para que el día quede en la misma posición relativa, se suma ese offset.
+    const top = day.getBoundingClientRect().top
+      - container.getBoundingClientRect().top
+      + container.scrollTop
+      + anchor.offset
+    container.scrollTop = Math.max(0, top)
+  }
+
+  // Sur/Norte/Ambos tienen alturas distintas: conservar la fecha visible al cambiar.
+  useLayoutEffect(() => {
+    if (previousViewKey.current === viewKey) return
+    previousViewKey.current = viewKey
+    restoreScrollAnchor()
+  }, [viewKey])
+
   // Aplicar el scroll pendiente (inicial o pedido desde afuera) ya con el DOM armado.
   useLayoutEffect(() => {
     const container = scrollRef.current
@@ -406,6 +456,7 @@ export function Calendar({
       const iso = pendingScroll.current
       pendingScroll.current = null
       scrollToISO(iso, 'auto')
+      rememberScrollAnchor()
     }
   }, [range])
 
@@ -458,7 +509,7 @@ export function Calendar({
 
   return (
     <section className="calendar">
-      <div className="calendar-scroll" ref={scrollRef}>
+      <div className="calendar-scroll" ref={scrollRef} onScroll={rememberScrollAnchor}>
         <div className="scroll-sentinel" ref={topSentinel} aria-hidden="true" />
         {indices.map((index) => {
           const { year, month } = monthFromIndex(index)

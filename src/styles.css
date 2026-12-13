@@ -187,6 +187,8 @@ button { cursor: pointer; }
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Nosotros restauramos la fecha visible al cambiar de vista; que el navegador no ajuste por su cuenta. */
+  overflow-anchor: none;
   padding: 0 2px 4px;
 }
 

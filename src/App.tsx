@@ -36,14 +36,6 @@ function uid(): string {
   return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `id-${Date.now()}`
 }
 
-function firstDateWithData(data: AppData, departments: Department[]): string | null {
-  const fechas = [
-    ...data.reservations.filter((r) => departments.includes(r.department)).map((r) => r.checkIn),
-    ...data.priceRules.filter((r) => departments.includes(r.department)).map((r) => r.from),
-  ].sort()
-  return fechas[0] ?? null
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'error desconocido'
 }
@@ -371,10 +363,6 @@ export default function App() {
               onClick={() => {
                 setViewMode(mode.value)
                 setSelectedDate(null)
-                const selectedDepartments: Department[] =
-                  mode.value === 'both' ? ['sur', 'norte'] : [mode.value]
-                const first = firstDateWithData(data, selectedDepartments)
-                if (first) focusDate(first)
               }}
             >
               {mode.label}
