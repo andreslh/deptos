@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Calendar, type ScrollRequest } from './components/Calendar'
 import { CommissionsPanel } from './components/CommissionsPanel'
 import { DayPanel } from './components/DayPanel'
+import { EarningsPanel } from './components/EarningsPanel'
 import { LoginScreen } from './components/LoginScreen'
 import { RatesPanel } from './components/RatesPanel'
 import { ReservationForm } from './components/ReservationForm'
@@ -28,6 +29,7 @@ type ModalState =
   | { kind: 'rules' }
   | { kind: 'rates' }
   | { kind: 'commissions' }
+  | { kind: 'earnings' }
   | null
 
 type AuthState = { status: 'loading' } | { status: 'signedOut' } | { status: 'signedIn'; email: string | null }
@@ -419,6 +421,12 @@ export default function App() {
                 </button>
                 <button
                   role="menuitem"
+                  onClick={() => { setActionsOpen(false); setModal({ kind: 'earnings' }) }}
+                >
+                  Ganancias
+                </button>
+                <button
+                  role="menuitem"
                   onClick={() => { setActionsOpen(false); exportJSON() }}
                 >
                   Exportar
@@ -541,6 +549,13 @@ export default function App() {
           data={data}
           onClose={() => setModal(null)}
           onSave={saveCommissions}
+        />
+      )}
+      {modal?.kind === 'earnings' && (
+        <EarningsPanel
+          data={data}
+          departments={departments}
+          onClose={() => setModal(null)}
         />
       )}
       {modal?.kind === 'rules' && (
