@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { AppData, Channel, Department } from '../types'
 import { CHANNELS } from '../types'
 import { addDays, money, nightsBetween, todayISO } from '../lib/dates'
-import { priceFor, rateAt } from '../lib/pricing'
+import { priceFor } from '../lib/pricing'
 
 interface Props {
   data: AppData
@@ -61,8 +61,6 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
     let reservedNetARS = 0
     let collectedARS = 0
     let pendingARS = 0
-    let reservedAirbnbUSD = 0
-    let hasAirbnbUSD = false
     let potentialOccupiedARS = 0
     let potentialEmptyARS = 0
     let missingPriceNights = 0
@@ -96,13 +94,6 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
         if (night < today) collectedARS += net
         else pendingARS += net
 
-        if (reservation.channel === 'airbnb' && price !== null) {
-          const rate = rateAt(data, night)
-          if (rate) {
-            reservedAirbnbUSD += price / rate
-            hasAirbnbUSD = true
-          }
-        }
         const row = byChannel.get(reservation.channel)
         if (row) {
           row.nights += 1
@@ -131,7 +122,6 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
       reservedNights,
       emptyNights,
       reservedNetARS,
-      reservedAirbnbUSD: hasAirbnbUSD ? reservedAirbnbUSD : null,
       collectedARS,
       pendingARS,
       potentialOccupiedARS,
@@ -193,10 +183,7 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
             <div>
               <span>Total reservado</span>
               <strong>{money(report.reservedNetARS)}</strong>
-              <small>
-                Cobrado + falta cobrar
-                {report.reservedAirbnbUSD !== null ? ` · Airbnb: USD ${report.reservedAirbnbUSD.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} netos` : ''}
-              </small>
+              <small>Cobrado + falta cobrar</small>
             </div>
             <div className={report.potentialEmptyARS > 0 ? 'pending' : 'paid'}>
               <span>Sin ocupar</span>
