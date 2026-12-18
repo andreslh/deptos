@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { AppData, Channel, Department } from '../types'
 import { CHANNELS } from '../types'
 import { addDays, money, nightsBetween, todayISO } from '../lib/dates'
-import { priceFor, rateAt, reservationTotal } from '../lib/pricing'
+import { priceFor, rateAt } from '../lib/pricing'
 
 interface Props {
   data: AppData
@@ -59,16 +59,17 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
 
     let reservedNights = 0
     let reservedNetARS = 0
+    let collectedARS = 0
+    let pendingARS = 0
     let reservedAirbnbUSD = 0
     let hasAirbnbUSD = false
-    let collectedARS = 0
-    let collectedPlatformAssumedARS = 0
     let potentialOccupiedARS = 0
     let potentialEmptyARS = 0
     let missingPriceNights = 0
     let emptyNights = 0
 
     const seenReservations = new Set<string>()
+    const today = todayISO()
 
     for (const dept of scopeDepartments) {
       for (const night of nights) {
@@ -91,6 +92,10 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
         reservedNights += 1
         const net = price ?? 0
         reservedNetARS += net
+        // Sin usar pagos cargados: si la noche ya pasó, cuenta como cobrado; si no, falta cobrar.
+        if (night < today) collectedARS += net
+        else pendingARS += net
+
         if (reservation.channel === 'airbnb' && price !== null) {
           const rate = rateAt(data, night)
           if (rate) {
@@ -107,27 +112,6 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
             seenReservations.add(key)
             row.reservations += 1
           }
-        }
-      }
-    }
-
-    // Cobrado: pagos cargados con fecha dentro del rango.
-    // Para Airbnb/Booking sin pagos cargados, se asume que se cobra el total de una vez (check-in).
-    const inRange = (iso: string) => iso >= start && iso <= end
-    for (const reservation of data.reservations) {
-      if (!scopeDepartments.includes(reservation.department)) continue
-      // Solo reservas que tengan algo que ver con el período o pagos en el período.
-      const reservationTotalARS = reservationTotal(data, reservation)
-      const payments = reservation.payments ?? []
-      const paymentsInRange = payments.filter((p) => inRange(p.date))
-      for (const payment of paymentsInRange) collectedARS += payment.amount
-
-      const isPlatform = reservation.channel === 'airbnb' || reservation.channel === 'booking'
-      if (isPlatform && payments.length === 0) {
-        // Asumido como cobrado total en la fecha de check-in si cae en el rango.
-        if (inRange(reservation.checkIn)) {
-          collectedARS += reservationTotalARS
-          collectedPlatformAssumedARS += reservationTotalARS
         }
       }
     }
@@ -149,7 +133,7 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
       reservedNetARS,
       reservedAirbnbUSD: hasAirbnbUSD ? reservedAirbnbUSD : null,
       collectedARS,
-      collectedPlatformAssumedARS,
+      pendingARS,
       potentialOccupiedARS,
       potentialEmptyARS,
       missingPriceNights,
@@ -199,13 +183,18 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
             <div>
               <span>Cobrado</span>
               <strong>{money(report.collectedARS)}</strong>
-              <small>Pagos en el rango{report.collectedPlatformAssumedARS > 0 ? ' (plataformas asumidas: ' + money(report.collectedPlatformAssumedARS) + ')' : ''}</small>
+              <small>Noches ya pasadas</small>
             </div>
             <div>
-              <span>Reservado (neto)</span>
+              <span>Falta cobrar</span>
+              <strong>{money(report.pendingARS)}</strong>
+              <small>Noches reservadas que todavía no pasaron</small>
+            </div>
+            <div>
+              <span>Total reservado</span>
               <strong>{money(report.reservedNetARS)}</strong>
               <small>
-                Noches del rango ya reservadas
+                Cobrado + falta cobrar
                 {report.reservedAirbnbUSD !== null ? ` · Airbnb: USD ${report.reservedAirbnbUSD.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} netos` : ''}
               </small>
             </div>
@@ -217,7 +206,7 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
             <div>
               <span>Potencial total</span>
               <strong>{money(report.potentialOccupiedARS)}</strong>
-              <small>Si se alquilara todo el rango</small>
+              <small>Reservado + sin ocupar</small>
             </div>
           </div>
 
@@ -270,8 +259,7 @@ export function EarningsPanel({ data, departments, onClose }: Props) {
           )}
 
           <p className="muted small-note">
-            "Cobrado" suma los pagos cargados cuya fecha cae en el rango. Para Airbnb/Booking sin pagos cargados se asume el total cobrado en el check-in.
-            "Reservado" y "Potencial" usan el neto en ARS de la tarifa cargada para las noches del rango.
+            Se calcula por noche según la tarifa cargada (neto ARS), sin mirar pagos registrados. Las noches ya pasadas cuentan como "Cobrado" y las que todavía no pasaron como "Falta cobrar". "Total reservado" es la suma de ambos. "Potencial total" es Total reservado + Sin ocupar.
           </p>
         </div>
 
